@@ -14,6 +14,22 @@ function permutaciones(numero) {
   return resultado;
 }
 
+/**
+ * Valida y normaliza una apuesta de Chance.
+ *
+ * Reglas: número de 1 a 4 dígitos, modalidad DIRECTO o COMBINADO (esta última
+ * solo con 3 o 4 cifras y sin dígitos todos iguales), valor entero dentro del
+ * rango configurado y múltiplo de 100.
+ *
+ * @param {object} apuesta Apuesta recibida del cliente.
+ * @param {string} apuesta.numero Número apostado (1 a 4 dígitos).
+ * @param {string} [apuesta.modalidad='DIRECTO'] Modalidad de la apuesta.
+ * @param {number} apuesta.valor Valor apostado.
+ * @returns {{ numero: string, cifras: number, modalidad: string, valor: number }}
+ *   Apuesta normalizada.
+ * @throws {AppError} 400 cuando alguna regla de validación no se cumple.
+ * @traceability HU-013 (Reglas y cálculo de premios de Chance) - ver docs/RTM.md
+ */
 function validarApuesta(apuesta) {
   const { numero, modalidad = 'DIRECTO', valor } = apuesta || {};
 
@@ -39,6 +55,19 @@ function validarApuesta(apuesta) {
   return { numero, cifras: numero.length, modalidad, valor };
 }
 
+/**
+ * Calcula el premio de una apuesta de Chance frente al resultado del sorteo.
+ *
+ * En modalidad DIRECTO se comparan las últimas cifras del resultado según la
+ * cantidad de cifras apostadas. En COMBINADO el premio se divide entre todas
+ * las permutaciones posibles del número.
+ *
+ * @param {{ numero: string, cifras: number, modalidad: string, valor: number }} apuesta
+ *   Apuesta previamente validada.
+ * @param {string} resultado Resultado oficial de 4 dígitos.
+ * @returns {number} Valor del premio (0 si no hay acierto).
+ * @traceability HU-013 (Reglas y cálculo de premios de Chance) - ver docs/RTM.md
+ */
 function calcularPremio(apuesta, resultado) {
   const ganador = resultado.slice(-apuesta.cifras);
   const factor = TABLA_PAGOS[apuesta.cifras];

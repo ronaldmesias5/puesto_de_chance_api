@@ -17,6 +17,21 @@ function obtener(id) {
   return sorteo;
 }
 
+/**
+ * Crea un nuevo sorteo de tipo CHANCE o BALOTO.
+ *
+ * Valida el tipo, el nombre y que la fecha sea futura. El acumulado solo se
+ * conserva para sorteos de tipo BALOTO.
+ *
+ * @param {object} datos Datos del sorteo.
+ * @param {'CHANCE'|'BALOTO'} datos.tipo Tipo de sorteo.
+ * @param {string} datos.nombre Nombre del sorteo.
+ * @param {string} datos.fecha Fecha y hora futura del sorteo (ISO 8601).
+ * @param {number} [datos.acumulado=0] Acumulado inicial (solo BALOTO).
+ * @returns {object} Sorteo creado en estado ABIERTO.
+ * @throws {AppError} 400 si el tipo, el nombre o la fecha son inválidos.
+ * @traceability HU-004 (Creación de sorteo por el administrador) - ver docs/RTM.md
+ */
 function crear({ tipo, nombre, fecha, acumulado = 0 }) {
   if (!TIPOS.includes(tipo)) throw new AppError('Tipo de sorteo inválido');
   if (!nombre) throw new AppError('El nombre es obligatorio');
@@ -36,6 +51,15 @@ function crear({ tipo, nombre, fecha, acumulado = 0 }) {
   return sorteo;
 }
 
+/**
+ * Verifica que un sorteo admita ventas para el tipo de tiquete solicitado.
+ *
+ * @param {object} sorteo Sorteo consultado.
+ * @param {'CHANCE'|'BALOTO'} tipoEsperado Tipo de tiquete que se intenta vender.
+ * @throws {AppError} 400 si el tipo no coincide; 409 si el sorteo no está
+ *   ABIERTO o si ya se superó la hora de cierre de ventas.
+ * @traceability HU-006 / HU-007 (Venta de tiquetes) - ver docs/RTM.md
+ */
 function verificarVentaPermitida(sorteo, tipoEsperado) {
   if (sorteo.tipo !== tipoEsperado) throw new AppError(`El sorteo no es de tipo ${tipoEsperado}`);
   if (sorteo.estado !== 'ABIERTO') throw new AppError('El sorteo no está abierto para ventas', 409);
@@ -44,6 +68,20 @@ function verificarVentaPermitida(sorteo, tipoEsperado) {
   }
 }
 
+/**
+ * Registra el resultado oficial de un sorteo y liquida los tiquetes activos.
+ *
+ * Marca el sorteo como JUGADO, valida el resultado según el tipo y recorre los
+ * tiquetes ACTIVOS asociados para calcular y asignar sus premios.
+ *
+ * @param {number|string} id Identificador del sorteo.
+ * @param {string|object} resultado Resultado de 4 cifras (Chance) o jugada
+ *   oficial con números y superbalota (Baloto).
+ * @returns {object} Sorteo actualizado con resultado, estado JUGADO y fecha.
+ * @throws {AppError} 404 si el sorteo no existe; 409 si ya tiene resultado;
+ *   400 si el resultado no cumple el formato del tipo.
+ * @traceability HU-005 (Registro de resultado y liquidación) - ver docs/RTM.md
+ */
 function registrarResultado(id, resultado) {
   const sorteo = obtener(id);
   if (sorteo.estado === 'JUGADO') throw new AppError('El sorteo ya tiene resultado', 409);

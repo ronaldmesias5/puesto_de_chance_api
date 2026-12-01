@@ -28,6 +28,21 @@ function generarAleatoria() {
   };
 }
 
+/**
+ * Valida y normaliza una jugada de Baloto.
+ *
+ * Si la jugada pide `aleatoria: true`, se genera automáticamente. En caso
+ * contrario exige exactamente 5 números únicos entre 1 y 43 y una superbalota
+ * entre 1 y 16. Los números se devuelven ordenados.
+ *
+ * @param {object} jugada Jugada recibida del cliente.
+ * @param {number[]} [jugada.numeros] Cinco números distintos (1-43).
+ * @param {number} [jugada.superbalota] Superbalota (1-16).
+ * @param {boolean} [jugada.aleatoria] Genera la jugada automáticamente.
+ * @returns {{ numeros: number[], superbalota: number }} Jugada normalizada.
+ * @throws {AppError} 400 cuando la cantidad, el rango o la unicidad es inválida.
+ * @traceability HU-014 (Reglas y cálculo de premios de Baloto) - ver docs/RTM.md
+ */
 function validarJugada(jugada) {
   if (jugada && jugada.aleatoria === true) return generarAleatoria();
 
@@ -47,6 +62,18 @@ function validarJugada(jugada) {
   return { numeros: [...numeros].sort((a, b) => a - b), superbalota };
 }
 
+/**
+ * Calcula el premio de una jugada de Baloto según aciertos y superbalota.
+ *
+ * La tabla PREMIOS define el valor para cada combinación `aciertos+superbalota`.
+ * El premio mayor (`5+1`) entrega el acumulado del sorteo.
+ *
+ * @param {{ numeros: number[], superbalota: number }} jugada Jugada validada.
+ * @param {{ numeros: number[], superbalota: number }} resultado Resultado oficial.
+ * @param {number} [acumulado=0] Acumulado vigente para el premio mayor.
+ * @returns {number} Valor del premio (0 si no hay combinación premiada).
+ * @traceability HU-014 (Reglas y cálculo de premios de Baloto) - ver docs/RTM.md
+ */
 function calcularPremio(jugada, resultado, acumulado = 0) {
   const aciertos = jugada.numeros.filter((n) => resultado.numeros.includes(n)).length;
   const sb = jugada.superbalota === resultado.superbalota ? 1 : 0;

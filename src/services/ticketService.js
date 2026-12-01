@@ -17,6 +17,22 @@ function guardar(ticket) {
   return ticket;
 }
 
+/**
+ * Registra la venta de un tiquete de Chance.
+ *
+ * Valida el sorteo y cada apuesta antes de persistir el tiquete en el almacén
+ * en memoria. El total se calcula sumando el valor de las apuestas válidas.
+ *
+ * @param {{ id: number }} vendedor Usuario autenticado con rol VENDEDOR.
+ * @param {object} datos Datos de la venta.
+ * @param {number} datos.sorteoId Identificador del sorteo de tipo CHANCE.
+ * @param {Array<object>} datos.apuestas Entre 1 y 5 apuestas a validar.
+ * @param {string} [datos.cliente] Nombre o referencia del cliente.
+ * @returns {object} Tiquete creado con código, total y estado ACTIVO.
+ * @throws {AppError} 404 si el sorteo no existe; 409 si el sorteo no admite ventas;
+ *   400 si la cantidad o el contenido de las apuestas es inválido.
+ * @traceability HU-006 (Venta de tiquete de Chance) - ver docs/RTM.md
+ */
 function venderChance(vendedor, { sorteoId, apuestas, cliente }) {
   const sorteo = sorteos.obtener(sorteoId);
   sorteos.verificarVentaPermitida(sorteo, 'CHANCE');
@@ -41,6 +57,22 @@ function venderChance(vendedor, { sorteoId, apuestas, cliente }) {
   });
 }
 
+/**
+ * Registra la venta de un tiquete de Baloto.
+ *
+ * Acepta jugadas manuales o aleatorias (`{ aleatoria: true }`) y calcula el
+ * total multiplicando la cantidad de jugadas por el valor unitario configurado.
+ *
+ * @param {{ id: number }} vendedor Usuario autenticado con rol VENDEDOR.
+ * @param {object} datos Datos de la venta.
+ * @param {number} datos.sorteoId Identificador del sorteo de tipo BALOTO.
+ * @param {Array<object>} datos.jugadas Entre 1 y 10 jugadas a validar.
+ * @param {string} [datos.cliente] Nombre o referencia del cliente.
+ * @returns {object} Tiquete creado con código, total y estado ACTIVO.
+ * @throws {AppError} 404 si el sorteo no existe; 409 si el sorteo no admite ventas;
+ *   400 si la cantidad o el contenido de las jugadas es inválido.
+ * @traceability HU-007 (Venta de tiquete de Baloto) - ver docs/RTM.md
+ */
 function venderBaloto(vendedor, { sorteoId, jugadas, cliente }) {
   const sorteo = sorteos.obtener(sorteoId);
   sorteos.verificarVentaPermitida(sorteo, 'BALOTO');
@@ -88,6 +120,21 @@ function consultar(codigo) {
   };
 }
 
+/**
+ * Anula un tiquete ACTIVO aplicando las reglas de propiedad y de tiempo.
+ *
+ * Un VENDEDOR solo puede anular tiquetes propios dentro de la ventana de
+ * anulación; un ADMIN puede anular cualquiera mientras el sorteo no se haya
+ * jugado. La anulación queda auditada con usuario, motivo y fecha.
+ *
+ * @param {string} codigo Código único del tiquete (ej. CH-9F3A1B2C).
+ * @param {{ id: number, rol: string }} usuario Usuario que ejecuta la anulación.
+ * @param {string} motivo Justificación obligatoria de la anulación.
+ * @returns {object} Tiquete actualizado con estado ANULADO.
+ * @throws {AppError} 404 si no existe; 403 si es de otro vendedor; 409 si el
+ *   tiquete no está ACTIVO, el sorteo ya se jugó o se superó el tiempo; 400 sin motivo.
+ * @traceability HU-009 (Anulación de tiquete) - ver docs/RTM.md
+ */
 function anular(codigo, usuario, motivo) {
   const ticket = buscar(codigo);
 
@@ -108,6 +155,19 @@ function anular(codigo, usuario, motivo) {
   return ticket;
 }
 
+/**
+ * Registra el pago del premio de un tiquete ganador.
+ *
+ * Verifica que el sorteo esté jugado, que el tiquete tenga premio, que no haya
+ * sido pagado antes y que no haya superado la caducidad configurada.
+ *
+ * @param {string} codigo Código único del tiquete.
+ * @param {{ id: number }} usuario Usuario VENDEDOR que entrega el premio.
+ * @returns {object} Pago registrado con valor, código y fecha.
+ * @throws {AppError} 404 si no existe; 409 si el sorteo no se jugó, ya se pagó,
+ *   no hay premio o el tiquete no está ACTIVO; 410 si el premio está caducado.
+ * @traceability HU-010 (Pago de premio) - ver docs/RTM.md
+ */
 function pagarPremio(codigo, usuario) {
   const ticket = buscar(codigo);
   const sorteo = sorteos.obtener(ticket.sorteoId);
